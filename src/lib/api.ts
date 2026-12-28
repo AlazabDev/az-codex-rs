@@ -495,11 +495,11 @@ export const api = {
   },
 
   ollamaCatalog() {
-    return request<{ endpoint: string; home: string; models: Array<{ name: string; size: number }> }>(apiPath("/ollama"));
+    return request<{ endpoint: string; home: string; elapsedMs: number; timeoutSeconds: number; models: Array<{ name: string; size: number }> }>(apiPath("/ollama"));
   },
 
   ollamaAction(action: "probe" | "setup", model: string) {
-    return request<{ ok: boolean; message: string }>(apiPath("/ollama"), {
+    return request<{ ok: boolean; message: string; agentReady: boolean; supportsTools: boolean; toolCallPassed: boolean; elapsedMs: number; textElapsedMs: number; timeoutSeconds: number }>(apiPath("/ollama"), {
       method: action === "setup" ? "PUT" : "POST", body: JSON.stringify({ model })
     });
   },

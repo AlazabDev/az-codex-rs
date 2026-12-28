@@ -53,6 +53,24 @@ pub(crate) fn with_ollama_profile(
     snapshot
 }
 
+// Match scripts/ollama-runtime.mjs: the generation budget is shared by the
+// text and synthetic tool probes. Allow another 30s for tags/show and process exit.
+fn ollama_gateway_timeout_seconds(raw: Option<&str>) -> Option<u64> {
+    let raw = raw.unwrap_or("").trim();
+    let seconds = if raw.is_empty() {
+        300
+    } else {
+        if !raw.bytes().all(|byte| byte.is_ascii_digit()) {
+            return None;
+        }
+        raw.parse::<u64>().ok()?
+    };
+    if !(10..=900).contains(&seconds) {
+        return None;
+    }
+    Some(seconds + 40)
+}
+
 pub(crate) async fn handle_ollama_http(
     state: AppState,
     request: Request,
@@ -85,6 +103,13 @@ pub(crate) async fn handle_ollama_http(
             None => return json_error(StatusCode::BAD_REQUEST, "اختر نموذجًا."),
         }
     };
+    let timeout_value = env::var("OLLAMA_TEST_TIMEOUT_SECONDS").ok();
+    let Some(timeout_seconds) = ollama_gateway_timeout_seconds(timeout_value.as_deref()) else {
+        return json_error(
+            StatusCode::BAD_REQUEST,
+            "OLLAMA_TEST_TIMEOUT_SECONDS يجب أن يكون عددًا صحيحًا بين 10 و900 ثانية.",
+        );
+    };
     let script = state.config.project_root.join("scripts/ollama-runtime.mjs");
     let mut command = tokio::process::Command::new("node");
     command
@@ -92,7 +117,7 @@ pub(crate) async fn handle_ollama_http(
         .arg(action)
         .arg(model)
         .kill_on_drop(true);
-    match tokio::time::timeout(Duration::from_secs(320), command.output()).await {
+    match tokio::time::timeout(Duration::from_secs(timeout_seconds), command.output()).await {
         Ok(Ok(output)) => match serde_json::from_slice::<Value>(&output.stdout) {
             Ok(value) => {
                 let status = if output.status.success() {
@@ -111,5 +136,20 @@ pub(crate) async fn handle_ollama_http(
             StatusCode::GATEWAY_TIMEOUT,
             "تعذر تشغيل فاحص Ollama أو انتهت مهلته.",
         ),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ollama_gateway_timeout_seconds;
+
+    #[test]
+    fn generation_budget_matches_node_and_keeps_metadata_headroom() {
+        assert_eq!(ollama_gateway_timeout_seconds(None), Some(340));
+        assert_eq!(ollama_gateway_timeout_seconds(Some("120")), Some(160));
+        assert_eq!(ollama_gateway_timeout_seconds(Some("900")), Some(940));
+        for invalid in ["9", "901", "0", "-1", "1e2", "120.5", "???"] {
+            assert_eq!(ollama_gateway_timeout_seconds(Some(invalid)), None);
+        }
     }
 }

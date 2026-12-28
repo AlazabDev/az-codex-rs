@@ -7,18 +7,37 @@
   let message = $state("");
   let failed = $state(false);
   let verified = $state("");
+  let timeoutSeconds = $state<number | null>(null);
+  let catalogElapsedMs = $state<number | null>(null);
+  let probeElapsedMs = $state<number | null>(null);
+  let textElapsedMs = $state<number | null>(null);
+  let agentReady = $state<boolean | null>(null);
+
+  function resetProbe() {
+    verified = "";
+    probeElapsedMs = null;
+    textElapsedMs = null;
+    agentReady = null;
+  }
   async function run(action: "catalog" | "probe" | "setup") {
     busy = true; message = ""; failed = false;
     try {
       if (action === "catalog") {
         const data = await api.ollamaCatalog();
-        endpoint = data.endpoint; models = data.models; verified = "";
-        model = models.some(item => item.name === model) ? model : models.find(item => item.name === "gpt-oss:20b")?.name ?? models[0]?.name ?? "";
+        endpoint = data.endpoint; models = data.models; resetProbe();
+        timeoutSeconds = data.timeoutSeconds; catalogElapsedMs = data.elapsedMs;
+        model = models.some(item => item.name === model) ? model : "";
         message = models.length ? "تم جلب النماذج؛ اختبر النموذج قبل حفظه." : "لا توجد نماذج مثبتة على خادم Ollama.";
       } else {
+        resetProbe();
         const result = await api.ollamaAction(action, model);
         message = result.message;
-        if (action === "probe") verified = model;
+        timeoutSeconds = result.timeoutSeconds;
+        probeElapsedMs = result.elapsedMs;
+        textElapsedMs = result.textElapsedMs;
+        agentReady = result.agentReady;
+        failed = !result.agentReady;
+        if (result.agentReady) verified = model;
       }
     } catch (error) { failed = true; message = error instanceof Error ? error.message : "تعذر الاتصال بـOllama."; }
     finally { busy = false; }
@@ -31,11 +50,16 @@
     {#if endpoint}<p dir="ltr">{endpoint}</p>{/if}
     <button class="ghost-button" disabled={busy} onclick={() => void run("catalog")} type="button">اكتشاف النماذج</button>
     <label for="ollama-model">النموذج</label>
-    <select id="ollama-model" bind:value={model} disabled={busy || !models.length} onchange={() => { verified = ""; message = ""; }}>
+    <select id="ollama-model" bind:value={model} disabled={busy || !models.length} onchange={() => { resetProbe(); message = ""; failed = false; }}>
+      <option value="" disabled>اختر نموذجًا من الخادم</option>
       {#each models as item (item.name)}<option value={item.name}>{item.name}</option>{/each}
     </select>
-    <button class="ghost-button" disabled={busy || !model} onclick={() => void run("probe")} type="button">اختبار التوليد</button>
+    <button class="ghost-button" disabled={busy || !model} onclick={() => void run("probe")} type="button">اختبار النص والأدوات</button>
     <button class="solid-button" disabled={busy || !model || verified !== model} onclick={() => void run("setup")} type="button">حفظ ملف تشغيل Ollama</button>
+    {#if timeoutSeconds !== null}<p>مهلة اختبار التوليد: {timeoutSeconds} ثانية.</p>{/if}
+    {#if catalogElapsedMs !== null}<p>زمن جلب النماذج: {(catalogElapsedMs / 1000).toFixed(2)} ثانية.</p>{/if}
+    {#if probeElapsedMs !== null && textElapsedMs !== null}<p>زمن اختبار النص: {(textElapsedMs / 1000).toFixed(2)} ثانية · إجمالي الاختبار: {(probeElapsedMs / 1000).toFixed(2)} ثانية.</p>{/if}
+    {#if agentReady !== null}<p>{agentReady ? "اجتاز اختبار الأدوات التجريبية" : "لم يجتز اختبار الأدوات؛ لا يمكن اختيار النموذج كوكيل Codex."}</p>{/if}
     {#if busy}<p role="status">جارٍ التنفيذ… قد يستغرق تحميل النموذج عدة دقائق.</p>{/if}
     {#if message}<p role={failed ? "alert" : "status"}>{message}</p>{/if}
   </div>
