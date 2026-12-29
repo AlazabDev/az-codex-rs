@@ -38,3 +38,26 @@ node --env-file=.env scripts/ollama-runtime.mjs setup "$MODEL"
 اختبار النص واستدعاء الأداة الاصطناعية لا يثبت وحده توافق البث أو اكتمال دورة أدوات Codex الحقيقية. تحقق على السيرفر من محادثة جديدة تطلب قراءة ملف تجريبي ثم تعديل ملف تجريبي وتشغيله. لا يُنشر هذا التغيير تلقائيًا.
 
 ملف `~/.codex-ollama/config.toml` مستقل. إذا توفر مجلد `sites` داخل `FRAPPE_BENCH_PATH` (أو `/home/frappe/frappe-bench` افتراضيًا)، يُسجل خادم Frappe MCP تلقائيًا. ويمكن إضافة إعدادات MCP أخرى؛ يحافظ حفظ Ollama اللاحق على كل إعدادات MCP والمحتوى الواقع بعد القسم المُدار. يرفض استبدال ملف إعداد غير موسوم أو تعديل يدوي داخل القسم المُدار.
+
+## ملف التعريف الموحد على كل الخوادم
+
+بيانات الاتصال المشتركة في مسار واحد على كل خادم: `/etc/alazab/ollama.env` (`OLLAMA_BASE_URL` و`OPENAI_BASE_URL` و`OLLAMA_API_KEY`). أنشئه بالسكربت، فهو يقرأ المفتاح بصمت ويتحقق منه قبل الكتابة:
+
+```bash
+sudo bash deploy/scripts/install-ollama-profile.sh
+```
+
+الصلاحية الافتراضية `0644` (فريق موثوق)؛ للتشديد: `sudo MODE=0640 GROUP=alazab FORCE=1 bash deploy/scripts/install-ollama-profile.sh`. خدمة `az-codex` تحمله عبر `EnvironmentFile=-/etc/alazab/ollama.env` وقيمه تتقدم على `.env` التطبيق. للأوامر اليدوية: `node --env-file=/etc/alazab/ollama.env scripts/ollama-runtime.mjs catalog`. أبقِ `OLLAMA_CODEX_HOME` في `.env` التطبيق لأنه خاص بمستخدم الخادم. لا تضع في الملف المشترك `OLLAMA_AUTH_USER/PASS` مع المفتاح، فـ Basic تتقدم على Bearer.
+
+## ضبط خادم Ollama نفسه
+
+السياق الافتراضي (4096) صغير على Codex. طبّق على خادم Ollama:
+
+```bash
+sudo mkdir -p /etc/systemd/system/ollama.service.d
+sudo cp deploy/ollama-host/ollama-override.conf /etc/systemd/system/ollama.service.d/override.conf
+sudo systemctl daemon-reload && sudo systemctl restart ollama
+```
+
+وأضف إعدادات البث من `deploy/ollama-host/nginx-streaming.conf.example` إلى Nginx (تعطيل `proxy_buffering`، مهلات 900 ثانية، الإبقاء على ترويسة Host).
+

@@ -11,13 +11,13 @@ test("deployment helpers use pnpm and fixed production paths", async () => {
 
   assert.match(deploy, /pnpm install --frozen-lockfile/u);
   assert.match(deploy, /pnpm release:check/u);
-  assert.match(deploy, /pnpm foundry:doctor/u);
-  assert.match(deploy, /pnpm prod:doctor/u);
-  assert.doesNotMatch(deploy, /npm /u);
+  assert.match(deploy, /azcodex\.mjs doctor/u);
+  assert.match(deploy, /production-doctor\.mjs/u);
+  assert.doesNotMatch(deploy, /(?<![a-z])npm /u);
 
   assert.match(preflight, /pnpm release:check/u);
-  assert.match(preflight, /pnpm foundry:doctor/u);
-  assert.match(preflight, /pnpm prod:doctor/u);
+  assert.match(preflight, /azcodex\.mjs doctor/u);
+  assert.match(preflight, /production-doctor\.mjs/u);
 
   assert.match(deploy, /APP_DIR="\$\{APP_DIR:-\/home\/frappe\/az-codex\}"/u);
   assert.match(deploy, /ENV_FILE="\$\{ENV_FILE:-\/home\/frappe\/az-codex\/\.env\}"/u);
@@ -46,4 +46,17 @@ test("deployment has health checks and rollback marker", async () => {
   assert.match(rollback, /previous-release/u);
   assert.match(rollback, /pnpm pack:check/u);
   assert.match(service, /ExecStartPre=.*azcodex\.mjs setup/u);
+});
+
+test("shared Ollama profile has one fixed path and a safe installer", async () => {
+  const service = await read("deploy/systemd/az-codex.service");
+  const installer = await read("deploy/scripts/install-ollama-profile.sh");
+  const production = await read("docs/production.md");
+
+  assert.match(service, /EnvironmentFile=-\/etc\/alazab\/ollama\.env/u);
+  assert.match(installer, /PROFILE_FILE="\$\{PROFILE_FILE:-\/etc\/alazab\/ollama\.env\}"/u);
+  assert.match(installer, /read -rsp/u);
+  assert.doesNotMatch(installer, /echo[^\n]*\$KEY|printf[^\n]*>&2[^\n]*\$KEY/u);
+  assert.match(production, /AlazabDev\/az-codex-rs\.git/u);
+  assert.doesNotMatch(production, /\/opt\/az-codex|\/etc\/az-codex/u);
 });

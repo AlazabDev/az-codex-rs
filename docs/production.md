@@ -4,9 +4,9 @@ This runbook targets the Alazab OCI deployment and keeps the WebUI bound to loop
 
 ## Layout
 
-- Repository: `/opt/az-codex`
+- Repository: `/home/frappe/az-codex`
 - Runtime user: `frappe`
-- Environment: `/etc/az-codex/az-codex.env`
+- Environment: `/home/frappe/az-codex/.env`
 - OpenAI Codex home: `/home/frappe/.codex`
 - Foundry Codex home: `/home/frappe/.azcodex`
 - Default WebUI profile: `azcodex`
@@ -27,7 +27,7 @@ pnpm release:check
 
 ## Secrets
 
-Copy `deploy/production.env.example` to `/etc/az-codex/az-codex.env`, set real values on the server, and protect it as `root:frappe` with mode `0640`.
+Copy `deploy/production.env.example` to `/home/frappe/az-codex/.env`, set real values on the server, and protect it as `frappe:frappe` with mode `0600`.
 
 Generate password hashes with:
 
@@ -63,7 +63,7 @@ Validate the Foundry path before starting the service:
 
 ```bash
 set -a
-source /etc/az-codex/az-codex.env
+source /home/frappe/az-codex/.env
 set +a
 
 pnpm foundry:doctor
@@ -96,9 +96,9 @@ The first deployment uses the checked-in deployment helpers and does not expose 
 ### 1. Clone the application
 
 ```bash
-sudo install -d -o frappe -g frappe -m 0755 /opt/az-codex
-sudo -u frappe -H git clone https://github.com/AlazabDev/az-codex.git /opt/az-codex
-cd /opt/az-codex
+sudo install -d -o frappe -g frappe -m 0755 /home/frappe/az-codex
+sudo -u frappe -H git clone https://github.com/AlazabDev/az-codex-rs.git /home/frappe/az-codex
+cd /home/frappe/az-codex
 ```
 
 If the directory already contains the repository, do not clone it again.
@@ -106,7 +106,7 @@ If the directory already contains the repository, do not clone it again.
 ### 2. Install system files and HTTP-only ACME bootstrap
 
 ```bash
-cd /opt/az-codex
+cd /home/frappe/az-codex
 sudo bash deploy/scripts/install-system.sh
 ```
 
@@ -122,14 +122,14 @@ The bootstrap server returns `404` for every non-ACME HTTP request, so the login
 Edit:
 
 ```bash
-sudo nano /etc/az-codex/az-codex.env
+sudo nano /home/frappe/az-codex/.env
 ```
 
 Then enforce the production permissions:
 
 ```bash
-sudo chown root:frappe /etc/az-codex/az-codex.env
-sudo chmod 0640 /etc/az-codex/az-codex.env
+sudo chown frappe:frappe /home/frappe/az-codex/.env
+sudo chmod 0600 /home/frappe/az-codex/.env
 ```
 
 Required values include the password hashes, session secret, hCaptcha pair, and the Microsoft Foundry endpoint/API key/deployment.
@@ -137,7 +137,7 @@ Required values include the password hashes, session secret, hCaptcha pair, and 
 ### 4. Run the complete preflight
 
 ```bash
-cd /opt/az-codex
+cd /home/frappe/az-codex
 sudo bash deploy/scripts/preflight.sh
 ```
 
@@ -150,7 +150,7 @@ Do not continue until this command finishes with:
 ### 5. Deploy and start the service
 
 ```bash
-cd /opt/az-codex
+cd /home/frappe/az-codex
 sudo bash deploy/scripts/deploy.sh
 ```
 
@@ -161,7 +161,7 @@ The deploy helper records the previous Git commit, fast-forwards `main`, runs th
 Install Certbot if it is not already installed, then run:
 
 ```bash
-cd /opt/az-codex
+cd /home/frappe/az-codex
 sudo CERTBOT_EMAIL=admin@alazab.com bash deploy/scripts/enable-tls.sh
 ```
 
@@ -170,7 +170,7 @@ The script obtains the first certificate through the webroot challenge, installs
 ### 7. Final status
 
 ```bash
-cd /opt/az-codex
+cd /home/frappe/az-codex
 sudo bash deploy/scripts/status.sh
 ```
 
@@ -227,7 +227,7 @@ curl -I https://codex.alazab.com/
 Deploy only after CI passes. Production updates use one command:
 
 ```bash
-cd /opt/az-codex
+cd /home/frappe/az-codex
 sudo bash deploy/scripts/deploy.sh
 ```
 
@@ -246,7 +246,7 @@ Every successful deploy stores the previous commit at:
 Rollback to it with:
 
 ```bash
-cd /opt/az-codex
+cd /home/frappe/az-codex
 sudo bash deploy/scripts/rollback.sh
 ```
 

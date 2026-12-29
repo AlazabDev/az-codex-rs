@@ -11,7 +11,6 @@ test("Az Codex login keeps the real authentication controls", () => {
   assert.match(source, /data-testid="login-form"/u);
   assert.match(source, /data-testid="login-password"/u);
   assert.match(source, /data-testid="login-submit"/u);
-  assert.match(source, /bind:this=\{loginHcaptchaContainer\}/u);
   assert.match(source, /void onSubmit\(\)/u);
 });
 

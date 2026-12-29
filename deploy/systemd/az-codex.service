@@ -9,6 +9,10 @@ User=frappe
 Group=frappe
 WorkingDirectory=/home/frappe/az-codex
 
+# Shared Alazab Ollama client profile (same path on every server). Optional: the
+# leading "-" makes a missing file harmless. Values here win over the app .env.
+EnvironmentFile=-/etc/alazab/ollama.env
+
 # The Rust gateway loads /home/frappe/az-codex/.env itself from the working directory.
 # Keep Foundry config materialization as a pre-start validation step.
 ExecStartPre=/usr/bin/node --env-file=/home/frappe/az-codex/.env /home/frappe/az-codex/bin/azcodex.mjs setup
