@@ -60,3 +60,10 @@ test("shared Ollama profile has one fixed path and a safe installer", async () =
   assert.match(production, /AlazabDev\/az-codex-rs\.git/u);
   assert.doesNotMatch(production, /\/opt\/az-codex|\/etc\/az-codex/u);
 });
+
+
+test("release gate explicitly invokes the package ci script, not pnpm's built-in ci command", async () => {
+  const { scripts } = JSON.parse(await read("package.json"));
+  assert.match(scripts["release:check"], /^pnpm run ci && pnpm release:smoke && pnpm pack:check$/u);
+  assert.match(scripts.ci, /(?:^| && )pnpm build(?: && |$)/u);
+});

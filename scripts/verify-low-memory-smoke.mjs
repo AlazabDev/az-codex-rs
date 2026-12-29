@@ -60,6 +60,14 @@ Options:
   throw new Error(`Unknown argument: ${arg}`);
 }
 
+// Fail fast before starting the gateway if the static production build is missing.
+try {
+  await fs.access(path.join(repoRoot, "build", "static", "200.html"));
+} catch {
+  console.error("Missing static frontend build. Run pnpm build before the smoke test.");
+  process.exit(1);
+}
+
 const executableName = process.platform === "win32" ? ".exe" : "";
 const firstExistingPath = async (candidates) => {
   for (const candidate of candidates.filter(Boolean)) {
