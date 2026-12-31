@@ -387,6 +387,13 @@ pub(crate) async fn execute_ws_method(
                 .and_then(Value::as_str)
                 .unwrap_or_default()
                 .to_string();
+            ensure_codex_config_write_allowed(
+                state,
+                auth.role,
+                &state.config.project_root,
+                &file_path,
+            )
+            .await?;
             write_editable_file_payload(state, &auth.profile_id, &file_path, &content)
                 .await
                 .map_err(anyhow::Error::from)
@@ -1249,17 +1256,24 @@ pub(crate) async fn execute_ws_method(
         )
         .await
         .map_err(anyhow::Error::from),
-        "git/file/save" => save_git_file_payload(
-            state,
-            &require_string(&params, "repoPath")?,
-            &require_string(&params, "filePath")?,
-            params
-                .get("content")
-                .and_then(Value::as_str)
-                .unwrap_or_default(),
-        )
-        .await
-        .map_err(anyhow::Error::from),
+        "git/file/save" => {
+            let repo_path = require_string(&params, "repoPath")?;
+            let file_path = require_string(&params, "filePath")?;
+            let repo_root = resolve_git_repo_root(state, &repo_path).await?;
+            ensure_codex_config_write_allowed(state, auth.role, Path::new(&repo_root), &file_path)
+                .await?;
+            save_git_file_payload(
+                state,
+                &repo_path,
+                &file_path,
+                params
+                    .get("content")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default(),
+            )
+            .await
+            .map_err(anyhow::Error::from)
+        }
         "git/stage" => stage_git_changes_payload(
             state,
             &require_string(&params, "repoPath")?,

@@ -131,6 +131,47 @@ fn ensure_codex_home_file_policy(codex_home: &Path, candidate: &Path) -> ApiResu
     ))
 }
 
+/// Codex configuration can define commands and turn the sandbox off, so writing
+/// it is an owner action regardless of which write API is used.
+pub(crate) async fn ensure_codex_config_write_allowed(
+    state: &AppState,
+    role: UserRole,
+    base: &Path,
+    file_path: &str,
+) -> ApiResult<()> {
+    if role_has_owner_access(&state.config, role) {
+        return Ok(());
+    }
+
+    let requested = resolve_input_path(base, file_path);
+    let resolved = real_path_safe(&requested).await;
+    let (_, profiles) = runtime_profiles_snapshot(&state.config);
+    let mut codex_homes = Vec::new();
+    for profile in profiles.values() {
+        codex_homes.push(normalize_path(profile.codex_home.clone()));
+        codex_homes.push(real_path_safe(&profile.codex_home).await);
+    }
+
+    let protected = [requested, resolved].iter().any(|candidate| {
+        candidate.components().any(|part| {
+            part.as_os_str().to_str().is_some_and(|name| {
+                [".codex", ".azcodex", ".codex-ollama"]
+                    .iter()
+                    .any(|dir| name.eq_ignore_ascii_case(dir))
+            })
+        }) || codex_homes
+            .iter()
+            .any(|home| path_is_within(home, candidate))
+    });
+    if protected {
+        return Err(api_error(
+            StatusCode::FORBIDDEN,
+            &owner_required_error_value(),
+        ));
+    }
+    Ok(())
+}
+
 pub(crate) async fn list_directories_payload(
     state: &AppState,
     current_path: Option<&str>,

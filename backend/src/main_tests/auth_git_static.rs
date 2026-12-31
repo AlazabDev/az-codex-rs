@@ -1150,7 +1150,10 @@ async fn saturated_websocket_queue_invalidates_connection() {
         .clone()
         .expect("saturation should include an invalidation reason");
     assert!(reason.contains("test-saturation"));
-    assert!(matches!(rx.try_recv(), Err(mpsc::error::TryRecvError::Empty)));
+    assert!(matches!(
+        rx.try_recv(),
+        Err(mpsc::error::TryRecvError::Empty)
+    ));
 }
 
 #[test]
@@ -3776,10 +3779,7 @@ async fn static_asset_handler_rewrites_base_path_and_uses_spa_fallbacks() {
     assert!(content_security_policy.contains("'sha256-"));
     assert!(!content_security_policy.contains("script-src 'self' 'unsafe-inline'"));
     assert!(content_security_policy.contains("img-src 'self' data: blob:;"));
-    assert!(
-        content_security_policy
-            .contains("connect-src 'self';")
-    );
+    assert!(content_security_policy.contains("connect-src 'self';"));
     assert!(!content_security_policy.contains("ws:"));
     assert!(!content_security_policy.contains("wss:"));
     assert!(!content_security_policy.contains("img-src 'self' data: blob: http: https:"));
