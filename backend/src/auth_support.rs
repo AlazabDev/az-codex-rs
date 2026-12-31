@@ -588,6 +588,35 @@ pub(crate) fn forwarded_headers_allowed(config: &Config, peer_addr: Option<Socke
         .any(|proxy| proxy.contains(peer_ip))
 }
 
+/// Proxies append to X-Forwarded-For, so only the right-hand side is trustworthy:
+/// everything left of the first untrusted hop can be forged by the client.
+pub(crate) fn client_ip(
+    config: &Config,
+    headers: &HeaderMap,
+    peer_addr: Option<SocketAddr>,
+) -> Option<std::net::IpAddr> {
+    let mut client = peer_addr.map(|addr| addr.ip());
+    if !forwarded_headers_allowed(config, peer_addr) {
+        return client;
+    }
+    let hops: Vec<&str> = headers
+        .get_all("x-forwarded-for")
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .flat_map(|value| value.split(','))
+        .collect();
+    for hop in hops.into_iter().rev() {
+        let Ok(ip) = hop.trim().parse::<std::net::IpAddr>() else {
+            break;
+        };
+        client = Some(ip);
+        if !forwarded_headers_allowed(config, Some(SocketAddr::new(ip, 0))) {
+            break;
+        }
+    }
+    client
+}
+
 pub(crate) fn request_is_secure(
     config: &Config,
     headers: &HeaderMap,

@@ -114,22 +114,10 @@ async fn auth_login(
         Ok(body) => body,
         Err(error) => return Ok(json_error(error.status, &error.message)),
     };
-    let payload: LoginPayload = serde_json::from_slice(&body).unwrap_or(LoginPayload {
-        password: None,
-    });
+    let payload: LoginPayload =
+        serde_json::from_slice(&body).unwrap_or(LoginPayload { password: None });
     let password = payload.password.unwrap_or_default();
-    let forwarded_ip = if forwarded_headers_allowed(&state.config, peer_addr) {
-        headers
-            .get("x-forwarded-for")
-            .and_then(|value| value.to_str().ok())
-            .and_then(|value| value.split(',').next())
-            .map(str::trim)
-            .filter(|value| !value.is_empty())
-            .and_then(|value| value.parse::<std::net::IpAddr>().ok())
-    } else {
-        None
-    };
-    let remote_ip = forwarded_ip.or_else(|| peer_addr.map(|addr| addr.ip()));
+    let remote_ip = client_ip(&state.config, &headers, peer_addr);
     let identifier = remote_ip
         .map(|ip| ip.to_string())
         .unwrap_or_else(|| "local".to_string());

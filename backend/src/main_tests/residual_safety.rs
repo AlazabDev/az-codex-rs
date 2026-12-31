@@ -123,3 +123,69 @@ async fn websocket_request_profile_overrides_the_connection_default_without_reco
     );
     let _ = fs::remove_dir_all(sandbox);
 }
+
+#[test]
+fn client_ip_ignores_spoofed_forwarded_for_prefix() {
+    let root = std::env::temp_dir().join(format!("azc-ip-{}", Uuid::new_v4()));
+    let state = test_state(root.clone(), vec![root.clone()], root.join("home"));
+    let mut config = (*state.config).clone();
+    config.trust_proxy_headers = true;
+    config.trusted_proxy_cidrs = Vec::new();
+    let mut headers = HeaderMap::new();
+    headers.insert(
+        "x-forwarded-for",
+        HeaderValue::from_static("10.0.0.7, 203.0.113.5"),
+    );
+    let proxy = Some("127.0.0.1:1234".parse().unwrap());
+    assert_eq!(
+        client_ip(&config, &headers, proxy),
+        Some("203.0.113.5".parse().unwrap())
+    );
+    let direct = Some("198.51.100.1:1234".parse().unwrap());
+    assert_eq!(
+        client_ip(&config, &headers, direct),
+        Some("198.51.100.1".parse().unwrap())
+    );
+}
+
+#[test]
+fn forced_yolo_is_dropped_when_owner_role_is_separate() {
+    let root = std::env::temp_dir().join(format!("azc-yolo-{}", Uuid::new_v4()));
+    let state = test_state(root.clone(), vec![root.clone()], root.join("home"));
+    let mut config = (*state.config).clone();
+    config.force_yolo = true;
+    config.require_owner_role = true;
+    disable_force_yolo_with_owner_role(&mut config);
+    assert!(!config.force_yolo);
+}
+
+#[tokio::test]
+async fn codex_config_writes_require_owner() {
+    let root = std::env::temp_dir().join(format!("azc-cfg-{}", Uuid::new_v4()));
+    let home = root.join("home");
+    std::fs::create_dir_all(&home).unwrap();
+    let mut state = test_state(root.clone(), vec![root.clone()], home.clone());
+    let mut config = (*state.config).clone();
+    config.require_owner_role = true;
+    state.config = Arc::new(config);
+
+    let home_config = home.join("config.toml").display().to_string();
+    for path in [home_config.as_str(), "project/.codex/config.toml"] {
+        assert!(
+            ensure_codex_config_write_allowed(&state, UserRole::Admin, &root, path)
+                .await
+                .is_err()
+        );
+        assert!(
+            ensure_codex_config_write_allowed(&state, UserRole::Owner, &root, path)
+                .await
+                .is_ok()
+        );
+    }
+    assert!(
+        ensure_codex_config_write_allowed(&state, UserRole::Admin, &root, "src/app.rs")
+            .await
+            .is_ok()
+    );
+    let _ = std::fs::remove_dir_all(root);
+}

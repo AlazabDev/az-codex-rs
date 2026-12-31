@@ -171,7 +171,7 @@ impl Config {
         let codex_home = resolve_codex_home()?;
         let (default_profile_id, profiles) = parse_runtime_profiles(&codex_home, &data_dir)?;
 
-        let config = Self {
+        let mut config = Self {
             project_root,
             allowed_roots,
             default_profile_id,
@@ -243,8 +243,20 @@ impl Config {
             restart_command: optional_env("CODEX_WEBUI_RESTART_COMMAND"),
             config_file_path: optional_env("CODEX_WEBUI_CONFIG_PATH").map(PathBuf::from),
         };
+        disable_force_yolo_with_owner_role(&mut config);
         validate_plaintext_password_policy(&config)?;
         Ok(config)
+    }
+}
+
+/// Forced YOLO is applied after the owner check, so it would hand every admin
+/// full host access. Drop it whenever the owner role is meant to be separate.
+pub(crate) fn disable_force_yolo_with_owner_role(config: &mut Config) {
+    if config.force_yolo && (config.require_owner_role || owner_role_configured(config)) {
+        config.force_yolo = false;
+        eprintln!(
+            "WARNING: CODEX_WEBUI_FORCE_YOLO is ignored because a separate owner role is configured or required."
+        );
     }
 }
 

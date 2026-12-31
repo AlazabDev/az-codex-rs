@@ -164,7 +164,22 @@ pub(crate) async fn handle_git_api_http(
                         "repoPath, filePath, and content are required.",
                     );
                 };
-                save_git_file_payload(&state, repo_path, file_path, content).await
+                match resolve_git_repo_root(&state, repo_path).await {
+                    Ok(repo_root) => match ensure_codex_config_write_allowed(
+                        &state,
+                        auth.role,
+                        Path::new(&repo_root),
+                        file_path,
+                    )
+                    .await
+                    {
+                        Ok(()) => {
+                            save_git_file_payload(&state, repo_path, file_path, content).await
+                        }
+                        Err(error) => Err(error),
+                    },
+                    Err(error) => Err(error),
+                }
             }
             _ => return json_error(StatusCode::METHOD_NOT_ALLOWED, "Method not allowed."),
         }

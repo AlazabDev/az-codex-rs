@@ -110,8 +110,14 @@ mod tests {
     #[test]
     fn production_checks_are_allowlisted() {
         assert_eq!(production_check_spec("release").unwrap().0, "release:check");
-        assert_eq!(production_check_spec("foundry").unwrap().0, "foundry:doctor");
-        assert_eq!(production_check_spec("production").unwrap().0, "prod:doctor");
+        assert_eq!(
+            production_check_spec("foundry").unwrap().0,
+            "foundry:doctor"
+        );
+        assert_eq!(
+            production_check_spec("production").unwrap().0,
+            "prod:doctor"
+        );
         assert_eq!(production_check_spec("mcp").unwrap().0, "mcp:doctor");
         assert!(production_check_spec("rm -rf /").is_err());
     }

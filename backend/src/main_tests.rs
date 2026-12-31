@@ -98,8 +98,6 @@ fn test_state(project_root: PathBuf, allowed_roots: Vec<PathBuf>, codex_home: Pa
             owner_password_hash: None,
             viewer_password: None,
             viewer_password_hash: None,
-            hcaptcha_site_key: None,
-            hcaptcha_secret_key: None,
             session_secret: Some("test-session-secret-for-cookie-signing".to_string()),
             cookie_same_site: SameSiteMode::Strict,
             cookie_secure_mode: CookieSecureMode::Auto,

@@ -66,8 +66,8 @@ test("production env selects the Foundry profile explicitly", async () => {
 test("production systemd initializes Foundry before the WebUI", async () => {
   const serviceFile = new URL("../deploy/systemd/az-codex.service", import.meta.url);
   const text = await fs.readFile(serviceFile, "utf8");
-  const setup = "ExecStartPre=/usr/bin/node /opt/az-codex/bin/azcodex.mjs setup";
-  const start = "ExecStart=/usr/bin/node /opt/az-codex/bin/codex-webui.mjs";
+  const setup = "ExecStartPre=/usr/bin/node --env-file=/home/frappe/az-codex/.env /home/frappe/az-codex/bin/azcodex.mjs setup";
+  const start = "ExecStart=/home/frappe/az-codex/backend/target/release/backend";
   assert.match(text, new RegExp(setup.replace(/[.*+?^$\{\}()|[\]\\]/g, "\\$&"), "u"));
   assert.ok(text.indexOf(setup) < text.indexOf(start));
 });
